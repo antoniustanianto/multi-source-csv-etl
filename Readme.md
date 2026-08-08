@@ -1,98 +1,328 @@
-# Project 2 — Multi-Source CSV ETL (Schema Normalization)
+# Multi-Source Schema Standardization Pipeline
 
-## Overview
-This project demonstrates a common data engineering task:  
-combining multiple CSV files from different sources with **inconsistent schemas** into a single, clean dataset.
+> Standardizing inconsistent data structures from multiple sources into a single, predictable schema through repeatable ETL logic.
 
-The main focus is on **schema normalization, data consistency, and repeatable ETL logic**, not on data analysis or visualization.
+| Project | Details |
+|----------|---------|
+| **Business Domain** | Multi-Source Data Integration |
+| **Project Type** | Schema Standardization Pipeline |
+| **Primary Capability** | Data Integration & Schema Normalization |
+| **Data Source** | Multiple CSV Files |
+| **Architecture** | ETL |
+| **Output** | Unified Analytics-Ready Dataset |
+| **Status** | ✅ Completed |
 
 ---
 
-## Problem Description
-CSV files from different sources often contain:
-- Different column names for the same meaning
-- Different column orders
-- Missing columns in some files
+# Overview
+
+Operational data often comes from multiple systems, teams, or files that represent the same business information using different structures.
+
+One source may use `date`, another `tanggal`, and another `tgl`. The same problem can occur with entity names, production values, column ordering, data types, and missing fields.
+
+Although the underlying information has the same meaning, these structural differences prevent the datasets from being reliably combined or consumed by downstream systems.
+
+This project demonstrates how multiple inconsistent CSV schemas can be standardized into a single, predictable data structure through a repeatable ETL pipeline.
+
+---
+
+# Business Problem
+
+Data collected from different sources rarely follows the same schema.
+
+Even when multiple datasets represent the same business process, they may contain:
+
+- Different column names for the same business meaning
+- Different column ordering
+- Missing columns in some sources
 - Inconsistent date formats
+- Inconsistent numeric data types
 
-Such datasets cannot be reliably analyzed or loaded into databases without proper transformation.
+For example, three sources may represent the same fields differently:
 
----
+| Business Meaning | Source A | Source B | Source C |
+|------------------|----------|----------|----------|
+| Date | `date` | `tanggal` | `tgl` |
+| Employee | `employee_name` | `nama` | `nama_karyawan` |
+| Production | `production` | `hasil` | `jumlah` |
 
-## Target Schema
-All source files are normalized into the following schema:
+Without standardization, downstream processes must understand every source-specific schema individually.
 
-| Column Name | Description |
-|------------|-------------|
-| `date` | Date of the event |
-| `name` | Name of the entity |
-| `production` | Numeric production value |
-
-Each row represents **one event** with a consistent and predictable structure.
+This creates unnecessary complexity and makes reliable integration, database loading, and analytics more difficult.
 
 ---
 
-## Data Sources
-This project uses multiple dummy CSV files to simulate real-world inconsistencies.
+# Solution
 
-Example differences between sources:
-- `date`, `tanggal`, `tgl`
-- `employee_name`, `nama`, `nama_karyawan`
-- `production`, `hasil`, `jumlah`
+This project implements a schema-first ETL pipeline that maps multiple source structures into one predefined target schema.
 
-> Note: All CSV files in this repository are simplified dummy data  
-> created solely to demonstrate ETL and schema normalization logic.
+The pipeline:
 
----
+- Reads multiple CSV files from a directory
+- Identifies source-specific column structures
+- Maps different column names into standardized business fields
+- Safely handles missing columns
+- Normalizes date representations
+- Enforces numeric data types
+- Combines standardized records into one unified dataset
 
-## ETL Approach
-
-### Extract
-- Load multiple CSV files from a directory using a file loop
-
-### Transform
-- Standardize column names using a predefined mapping
-- Handle missing columns safely by filling with null values
-- Normalize date formats into a consistent representation
-- Ensure numeric columns are properly typed
-
-### Load
-- Combine all transformed records into a single dataset
-- Output is ready for database ingestion or downstream analytics
+Instead of forcing downstream consumers to understand each source format, the pipeline creates a consistent data contract that all incoming records must follow.
 
 ---
 
-## Project Structure
-project-2-multi-source-csv-etl/
+# ETL Workflow
+
+```text
+          Source A CSV
+          date
+          employee_name
+          production
+                │
+                │
+          Source B CSV
+          tanggal
+          nama
+          hasil
+                │
+                │
+          Source C CSV
+          tgl
+          nama_karyawan
+          jumlah
+                │
+                ▼
+        ┌─────────────────┐
+        │     Extract     │
+        │  Read CSV Files │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │ Schema Mapping  │
+        │ Source → Target │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │   Standardize   │
+        │ Dates / Types / │
+        │ Missing Columns │
+        └────────┬────────┘
+                 │
+                 ▼
+        ┌─────────────────┐
+        │     Combine     │
+        │ Standardized    │
+        │    Records      │
+        └────────┬────────┘
+                 │
+                 ▼
+          Unified Dataset
+```
+
+---
+
+# Target Schema
+
+Instead of allowing every source to define its own downstream structure, the pipeline establishes a canonical target schema.
+
+| Column | Description | Expected Type |
+|--------|-------------|---------------|
+| `date` | Date of the event | Date |
+| `name` | Name of the entity | String |
+| `production` | Production value | Numeric |
+
+The transformation ensures that every output record follows this structure regardless of how the original source represents the data.
+
+---
+
+# Schema Mapping
+
+Source-specific fields are translated into standardized business fields.
+
+Example mapping:
+
+```text
+date
+tanggal          ──────► date
+tgl
+
+
+employee_name
+nama             ──────► name
+nama_karyawan
+
+
+production
+hasil            ──────► production
+jumlah
+```
+
+This separates the source representation from the downstream data model.
+
+If another source follows a different naming convention, its fields can be mapped into the same target schema without changing the structure expected by downstream consumers.
+
+---
+
+# Engineering Decisions
+
+## Why Schema-First Design?
+
+The target structure is defined before individual sources are processed.
+
+This creates a predictable output contract and prevents downstream systems from becoming dependent on source-specific naming conventions.
+
+---
+
+## Why Use Explicit Schema Mapping?
+
+Automatically assuming that similarly positioned columns have the same meaning is unreliable.
+
+Explicit mapping makes the relationship between source fields and standardized business fields clear and maintainable.
+
+---
+
+## Why Handle Missing Columns?
+
+Not every source is guaranteed to provide every expected field.
+
+Instead of allowing the pipeline to fail immediately because a column is absent, missing fields are safely represented as null values so the output schema remains consistent.
+
+---
+
+## Why Normalize Data Types?
+
+Matching column names alone does not guarantee compatible data.
+
+Dates and numeric values must also follow predictable types before datasets can be safely combined or loaded into downstream systems.
+
+---
+
+# Data Standardization
+
+The transformation process standardizes both **structure** and **representation**.
+
+### Column Names
+
+Different source names are mapped into canonical field names.
+
+```text
+tanggal → date
+nama_karyawan → name
+hasil → production
+```
+
+### Missing Fields
+
+Missing expected columns are created with null values to preserve the target schema.
+
+### Dates
+
+Different date representations are converted into a consistent date format.
+
+### Numeric Values
+
+Production values are converted into a consistent numeric type before datasets are combined.
+
+---
+
+# Input vs Output
+
+## Before Standardization
+
+```text
+Source A
+date | employee_name | production
+
+Source B
+tanggal | nama | hasil
+
+Source C
+tgl | nama_karyawan | jumlah
+```
+
+Each dataset is understandable individually, but downstream consumers must know the schema of every source.
+
+## After Standardization
+
+```text
+date | name | production
+```
+
+All records now follow the same predictable structure regardless of their original source.
+
+---
+
+# Engineering Highlights
+
+- Designed a canonical target schema for multi-source data integration
+- Implemented explicit source-to-target schema mapping
+- Standardized inconsistent column names across multiple CSV sources
+- Safely handled missing fields while preserving output structure
+- Normalized date and numeric representations
+- Built repeatable ETL logic for combining heterogeneous datasets
+- Produced a unified dataset ready for database ingestion or downstream analytics
+
+---
+
+# Outcome
+
+The final dataset:
+
+- Follows one consistent schema across all source records
+- Removes source-specific naming ambiguity
+- Provides predictable data types for downstream processing
+- Can be loaded into relational databases
+- Can be reused for analytics and reporting
+- Reduces downstream dependency on individual source formats
+
+The result is a reusable integration pattern where source differences are resolved during ingestion rather than repeatedly handled by downstream consumers.
+
+---
+
+# Tech Stack
+
+| Component | Technology |
+|-----------|------------|
+| Programming | Python |
+| Data Processing | Pandas |
+| Source Format | CSV |
+| Development | Jupyter Notebook |
+| Output | Unified Standardized Dataset |
+
+---
+
+# Project Structure
+
+```text
+multi-source-schema-standardization/
 │
 ├── data/
-│ ├── source_a.csv
-│ ├── source_b.csv
-│ └── source_c.csv
+│   ├── source_a.csv
+│   ├── source_b.csv
+│   └── source_c.csv
 │
 ├── etl_pipeline.ipynb
 └── README.md
+```
 
 ---
 
-## Engineering Focus
-This project emphasizes:
-- Schema-first design
-- Repeatable and resilient ETL logic
-- Safe handling of inconsistent real-world data
-- Separation between data preparation and data analysis
+# Future Improvements
+
+Potential extensions of this project include:
+
+- External configuration files for source-to-target mappings
+- Automated schema validation before transformation
+- Error logging for invalid records
+- Support for additional source formats
+- Database or cloud warehouse loading
+- Pipeline scheduling and monitoring
 
 ---
 
-## Outcome
-The final dataset:
-- Has a consistent schema across all records
-- Is safe to load into relational databases
-- Can be reused for analytics and reporting
-- Eliminates ambiguity caused by inconsistent source formats
+# Key Takeaway
 
----
+Different sources do not need to look the same.
 
-## Key Takeaway
-> **Good data engineering ensures that downstream analysis is based on  
-> clean, consistent, and trustworthy data.**
+A reliable data pipeline ensures they **mean the same thing before downstream systems use them.**
